@@ -35,8 +35,15 @@ import {
 } from '@/game/hilbert'
 import ArrowBench from '@/components/ArrowBench.tsx'
 import MachineTile from '@/components/MachineTile.tsx'
+import OnboardCoach, { coachSeen, markCoachSeen } from '@/components/OnboardCoach.tsx'
 
 const SOLUTIONS_KEY = 'hilbert-solutions-v1'
+
+const BENCH_STEPS = [
+  { text: 'Tap a machine to add.', selector: '[data-coach="tray"]' },
+  { text: 'Watch the arrows change.', selector: '[data-coach="bench"]' },
+  { text: 'Then Submit.', selector: '[data-coach="submit"]' },
+]
 
 function saveSolution(levelId: string, tiles: Tile[]) {
   try {
@@ -132,6 +139,7 @@ export default function Bench() {
   const level = useMemo(() => (isBoss ? null : LEVELS[levelId ?? '']), [isBoss, levelId])
 
   const [pipeline, setPipeline] = useState<Tile[]>([])
+  const [coachDone, setCoachDone] = useState(() => coachSeen())
   const [left, setLeft] = useState<Tile[]>([])
   const [right, setRight] = useState<Tile[]>([])
   const [entanglers, setEntanglers] = useState<Tile[]>([])
@@ -492,7 +500,7 @@ export default function Bench() {
   function renderTray() {
     const palette = level?.palette ?? []
     return (
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" data-coach="tray">
         <span className="text-caption font-bold uppercase text-mid">machines</span>
         <div className="flex flex-wrap gap-3 rounded-xl bg-night-3/50 p-3">
           {palette.map((kind, i) => (
@@ -790,11 +798,13 @@ export default function Bench() {
           <>
             {renderCaseRow()}
             {renderStageScrubber()}
-            <ArrowBench
-              state={currentOutput.length ? currentOutput : [{ re: 1, im: 0 }, { re: 0, im: 0 }]}
-              target={targetState ?? undefined}
-              size={level?.kind === 'glue' ? 280 : 240}
-            />
+            <div data-coach="bench">
+              <ArrowBench
+                state={currentOutput.length ? currentOutput : [{ re: 1, im: 0 }, { re: 0, im: 0 }]}
+                target={targetState ?? undefined}
+                size={level?.kind === 'glue' ? 280 : 240}
+              />
+            </div>
             {renderMeters()}
           </>
         )}
@@ -813,7 +823,7 @@ export default function Bench() {
         {renderResultPanel()}
         {renderTray()}
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2" data-coach="submit">
           <NeonButton onClick={runSubmit} ariaLabel={isBoss ? 'submit round' : 'submit pipeline'}>
             {isBoss ? `Submit Round ${bossRoundIndex + 1}` : 'Submit'}
           </NeonButton>
@@ -866,6 +876,17 @@ export default function Bench() {
       </AnimatePresence>
 
       <Toast message={toast} onDone={() => setToast(null)} />
+
+      {/* first-run ghost coach: the bench loop, level 1-1 only */}
+      {!coachDone && !isBoss && levelId === '1-1' && (
+        <OnboardCoach
+          steps={BENCH_STEPS}
+          onDone={() => {
+            markCoachSeen()
+            setCoachDone(true)
+          }}
+        />
+      )}
     </div>
   )
 }
